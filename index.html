@@ -31,13 +31,21 @@
     header {
       background: var(--primary);
       color: #fff;
-      padding: 16px;
+      padding: 14px 16px;
       position: sticky;
       top: 0;
       z-index: 20;
       box-shadow: 0 2px 8px rgba(0,0,0,0.12);
     }
-    header h1 { font-size: 1.05rem; font-weight: 700; letter-spacing: 0.2px; }
+    .top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    header h1 { font-size: 1rem; font-weight: 700; }
+    .header-actions { display: flex; gap: 6px; align-items: center; }
+
     .meta-bar {
       display: flex;
       gap: 8px;
@@ -54,6 +62,16 @@
       font-size: 0.85rem;
     }
     .meta-bar input::placeholder { color: rgba(255,255,255,0.75); }
+
+    .sync-dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #94a3b8;
+      margin-right: 4px;
+    }
+    .sync-dot.online { background: #4ade80; }
+    .sync-dot.syncing { background: #facc15; }
 
     .container { max-width: 720px; margin: 0 auto; padding: 14px; }
 
@@ -99,7 +117,7 @@
     .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
 
     label { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 3px; }
-    input[type="number"], input[type="text"], select {
+    input[type="number"], input[type="text"], input[type="url"] {
       width: 100%;
       padding: 8px 10px;
       border: 1px solid var(--border);
@@ -128,7 +146,6 @@
     .pill.neg { background: #fdecea; color: var(--danger); }
     .pill.warn { background: #fef3c7; color: var(--warn); }
 
-    /* Bottom Action Bar */
     .bottom-bar {
       position: fixed;
       bottom: 0; left: 0; right: 0;
@@ -153,12 +170,12 @@
       justify-content: center;
       gap: 5px;
     }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-primary { background: var(--primary); color: #fff; flex: 1; max-width: 180px; }
     .btn-secondary { background: var(--primary-light); color: var(--primary); }
     .btn-danger { background: #fdecea; color: var(--danger); }
     .btn-sm { padding: 5px 9px; font-size: 0.78rem; }
 
-    /* Modal / Saved Reports Drawer */
     .modal-backdrop {
       display: none;
       position: fixed; inset: 0;
@@ -198,11 +215,16 @@
 <body>
 
 <header>
-  <div style="display:flex; justify-content:space-between; align-items:center;">
-    <h1>Congregation & Field Service Stats</h1>
-    <button class="btn btn-sm" style="background:rgba(255,255,255,0.2); color:#fff;" onclick="openHistory()">
-      Saved (<span id="savedCount">0</span>)
-    </button>
+  <div class="top-row">
+    <h1>Field Service Statistics</h1>
+    <div class="header-actions">
+      <button class="btn btn-sm" style="background:rgba(255,255,255,0.18); color:#fff;" onclick="openSyncSettings()">
+        <span class="sync-dot" id="syncDot"></span>Sync
+      </button>
+      <button class="btn btn-sm" style="background:rgba(255,255,255,0.25); color:#fff;" onclick="openHistory()">
+        Saved (<span id="savedCount">0</span>)
+      </button>
+    </div>
   </div>
   <div class="meta-bar">
     <input type="text" id="reportLabel" placeholder="Report Period (e.g. Dec 2026)" style="flex:1; min-width:160px;" />
@@ -377,18 +399,22 @@
 
 <!-- BOTTOM ACTION BAR -->
 <div class="bottom-bar no-print">
-  <button class="btn btn-primary" onclick="saveSnapshot()">Save Page</button>
+  <button class="btn btn-primary" id="saveBtn" onclick="saveSnapshot()">Save Page</button>
   <button class="btn btn-secondary" onclick="exportCSV()">CSV</button>
   <button class="btn btn-secondary" onclick="window.print()">PDF</button>
   <button class="btn btn-danger" onclick="promptReset()">Reset</button>
 </div>
 
-<!-- HISTORY & RESET MODAL -->
+<!-- MODAL -->
 <div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this) closeModal()">
   <div class="modal" id="modalBody"></div>
 </div>
 
 <script>
+  // OPTIONAL: Paste your Google Apps Script Web App URL inside the quotes below
+  // so you never have to enter it manually on new devices:
+  const DEFAULT_SYNC_URL = "https://script.google.com/macros/s/AKfycbxd3g_JFjPktSxe-oWSml6Iq5kR2GGXKvT9y157klX9UkTFDvx4J7wHT9EA0SA8JQGhWA/exec";
+
   const INPUT_IDS = [
     'reportLabel','lastUpdated','midDay','midPrev','midCurr','wkdDay','wkdPrev','wkdCurr',
     'pubPrev','pubCurr','rpPrev','rpCurr','eldPrev','eldCurr','msPrev','msCurr',
@@ -397,8 +423,9 @@
     'bsCond','bsTotal','recRepCount','recRepNote','recFamCount','recFamNote'
   ];
 
-  const STORAGE_DRAFT = 'cong_stats_draft_v1';
-  const STORAGE_HISTORY = 'cong_stats_history_v1';
+  const STORAGE_DRAFT = 'cong_stats_draft_v2';
+  const STORAGE_HISTORY = 'cong_stats_history_v2';
+  const STORAGE_SYNC_URL = 'cong_stats_sync_url';
 
   const num = id => parseFloat(document.getElementById(id).value) || 0;
   const pct = (part, whole) => whole > 0 ? ((part / whole) * 100).toFixed(2) + '%' : '0.00%';
@@ -407,6 +434,15 @@
     const d = ((curr - prev) / prev) * 100;
     return { text: (d >= 0 ? '+' : '') + d.toFixed(2) + '%', cls: d >= 0 ? 'pos' : 'neg' };
   };
+
+  function getSyncUrl() {
+    return localStorage.getItem(STORAGE_SYNC_URL) || DEFAULT_SYNC_URL;
+  }
+
+  function setSyncState(state) {
+    const dot = document.getElementById('syncDot');
+    dot.className = 'sync-dot ' + (state || '');
+  }
 
   function calc() {
     const pubPrev = num('pubPrev'), pubCurr = num('pubCurr');
@@ -508,7 +544,7 @@
       <span class="pill">Avg / Total Pub: ${avgPerPub}</span>
     `;
 
-    saveDraft();
+    localStorage.setItem(STORAGE_DRAFT, JSON.stringify(getFormData()));
   }
 
   function getFormData() {
@@ -524,34 +560,101 @@
     calc();
   }
 
-  function saveDraft() {
-    localStorage.setItem(STORAGE_DRAFT, JSON.stringify(getFormData()));
-  }
-
-  function getHistory() {
+  function getLocalHistory() {
     return JSON.parse(localStorage.getItem(STORAGE_HISTORY) || '[]');
   }
 
   function updateSavedCount() {
-    document.getElementById('savedCount').textContent = getHistory().length;
+    document.getElementById('savedCount').textContent = getLocalHistory().length;
   }
 
-  function saveSnapshot() {
+  async function pullCloudHistory() {
+    const url = getSyncUrl();
+    if (!url) { setSyncState(''); return; }
+    setSyncState('syncing');
+    try {
+      const res = await fetch(url);
+      const cloudList = await res.json();
+      if (Array.isArray(cloudList)) {
+        localStorage.setItem(STORAGE_HISTORY, JSON.stringify(cloudList));
+        updateSavedCount();
+        setSyncState('online');
+      }
+    } catch (e) {
+      console.warn('Cloud pull failed, using local cache:', e);
+      setSyncState('');
+    }
+  }
+
+  async function saveSnapshot() {
+    const btn = document.getElementById('saveBtn');
     const data = getFormData();
     const label = data.reportLabel.trim() || `Report ${new Date().toLocaleDateString()}`;
     data.reportLabel = label;
     document.getElementById('reportLabel').value = label;
 
-    const history = getHistory();
-    history.unshift({
+    const record = {
       id: Date.now(),
       label,
       savedAt: new Date().toLocaleString(),
       data
-    });
+    };
+
+    // Save locally immediately
+    const history = getLocalHistory();
+    history.unshift(record);
     localStorage.setItem(STORAGE_HISTORY, JSON.stringify(history));
     updateSavedCount();
-    alert(`Saved "${label}" to your device history!`);
+
+    // Push to Google Sheet if configured
+    const url = getSyncUrl();
+    if (url) {
+      btn.disabled = true;
+      btn.textContent = 'Syncing...';
+      setSyncState('syncing');
+      try {
+        await fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify(record)
+        });
+        setSyncState('online');
+        alert(`Saved & synced "${label}" to Google Sheets!`);
+      } catch (e) {
+        setSyncState('');
+        alert(`Saved locally on this device (cloud sync offline).`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Save Page';
+      }
+    } else {
+      alert(`Saved "${label}" locally! Tap "Sync" at the top to connect Google Sheets for multi-device sync.`);
+    }
+  }
+
+  function openSyncSettings() {
+    const current = getSyncUrl();
+    document.getElementById('modalBody').innerHTML = `
+      <h3 style="color:var(--primary); margin-bottom:8px;">Multi-Device Google Sheet Sync</h3>
+      <p style="font-size:0.85rem; color:var(--muted); margin-bottom:12px;">
+        Paste your Google Apps Script Web App URL below. Once saved, all reports automatically sync between your phone and computer.
+      </p>
+      <label>Apps Script Web App URL</label>
+      <input type="url" id="syncUrlInput" value="${current}" placeholder="https://script.google.com/macros/s/.../exec" style="margin-bottom:12px;" />
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-primary" style="max-width:none;" onclick="saveSyncUrl()">Save & Sync Now</button>
+        <button class="btn btn-secondary" onclick="closeModal()">Close</button>
+      </div>
+    `;
+    document.getElementById('modalBackdrop').classList.add('open');
+  }
+
+  async function saveSyncUrl() {
+    const val = document.getElementById('syncUrlInput').value.trim();
+    localStorage.setItem(STORAGE_SYNC_URL, val);
+    closeModal();
+    await pullCloudHistory();
   }
 
   function promptReset() {
@@ -598,8 +701,9 @@
     calc();
   }
 
-  function openHistory() {
-    const history = getHistory();
+  async function openHistory() {
+    if (getSyncUrl()) await pullCloudHistory();
+    const history = getLocalHistory();
     let html = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
       <h3 style="color:var(--primary);">Saved Reports (${history.length})</h3>
       <button class="btn btn-sm" onclick="closeModal()">Close</button>
@@ -628,19 +732,29 @@
   }
 
   function loadSnapshot(idx) {
-    const history = getHistory();
+    const history = getLocalHistory();
     if (history[idx]) {
       setFormData(history[idx].data);
       closeModal();
     }
   }
 
-  function deleteSnapshot(idx) {
-    if (!confirm('Delete this saved report?')) return;
-    const history = getHistory();
-    history.splice(idx, 1);
+  async function deleteSnapshot(idx) {
+    if (!confirm('Delete this saved report from all devices?')) return;
+    const history = getLocalHistory();
+    const removed = history.splice(idx, 1)[0];
     localStorage.setItem(STORAGE_HISTORY, JSON.stringify(history));
     updateSavedCount();
+
+    const url = getSyncUrl();
+    if (url && removed) {
+      fetch(url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ action: 'delete', id: removed.id })
+      });
+    }
     openHistory();
   }
 
@@ -699,8 +813,7 @@
     a.click();
   }
 
-  // Initialize
-  window.addEventListener('DOMContentLoaded', () => {
+  window.addEventListener('DOMContentLoaded', async () => {
     const savedDraft = localStorage.getItem(STORAGE_DRAFT);
     if (savedDraft) {
       setFormData(JSON.parse(savedDraft));
@@ -709,6 +822,7 @@
       calc();
     }
     updateSavedCount();
+    await pullCloudHistory();
   });
 </script>
 </body>
