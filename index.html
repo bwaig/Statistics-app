@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Congregation & Field Service Statistics</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #2b4c7e;
+      --primary-light: #e8eef6;
+      --accent: #3b7a57;
+      --danger: #c0392b;
+      --warn: #d97706;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 92px;
+      line-height: 1.4;
+    }
+
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+    }
+    header h1 { font-size: 1.05rem; font-weight: 700; letter-spacing: 0.2px; }
+    .meta-bar {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .meta-bar input {
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.3);
+      color: #fff;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+    }
+    .meta-bar input::placeholder { color: rgba(255,255,255,0.75); }
+
+    .container { max-width: 720px; margin: 0 auto; padding: 14px; }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+      border: 1px solid var(--border);
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    .card-header h2 {
+      font-size: 0.92rem;
+      color: var(--primary);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .row-block {
+      padding: 10px 0;
+      border-bottom: 1px dashed var(--border);
+    }
+    .row-block:last-child { border-bottom: none; padding-bottom: 0; }
+    .row-title {
+      font-weight: 600;
+      font-size: 0.92rem;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .row-sub { font-size: 0.78rem; color: var(--muted); font-weight: 400; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+    label { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 3px; }
+    input[type="number"], input[type="text"], select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      background: #fff;
+      color: var(--text);
+    }
+    input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-light); }
+
+    .stats-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .pill {
+      background: var(--primary-light);
+      color: var(--primary);
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+    .pill.pos { background: #e6f4ea; color: var(--accent); }
+    .pill.neg { background: #fdecea; color: var(--danger); }
+    .pill.warn { background: #fef3c7; color: var(--warn); }
+
+    /* Bottom Action Bar */
+    .bottom-bar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: #fff;
+      border-top: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      z-index: 30;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.06);
+    }
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; flex: 1; max-width: 180px; }
+    .btn-secondary { background: var(--primary-light); color: var(--primary); }
+    .btn-danger { background: #fdecea; color: var(--danger); }
+    .btn-sm { padding: 5px 9px; font-size: 0.78rem; }
+
+    /* Modal / Saved Reports Drawer */
+    .modal-backdrop {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      z-index: 50;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      width: 100%;
+      max-width: 720px;
+      max-height: 85vh;
+      border-radius: 16px 16px 0 0;
+      padding: 18px;
+      overflow-y: auto;
+    }
+    .saved-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    @media print {
+      header, .bottom-bar, .no-print { display: none !important; }
+      body { background: #fff; padding: 0; }
+      .card { box-shadow: none; border: 1px solid #ccc; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div style="display:flex; justify-content:space-between; align-items:center;">
+    <h1>Congregation & Field Service Stats</h1>
+    <button class="btn btn-sm" style="background:rgba(255,255,255,0.2); color:#fff;" onclick="openHistory()">
+      Saved (<span id="savedCount">0</span>)
+    </button>
+  </div>
+  <div class="meta-bar">
+    <input type="text" id="reportLabel" placeholder="Report Period (e.g. Dec 2026)" style="flex:1; min-width:160px;" />
+    <input type="date" id="lastUpdated" />
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- 1. MEETING ATTENDANCE -->
+  <div class="card">
+    <div class="card-header">
+      <h2>1. Meeting Attendance</h2>
+      <span class="row-sub">4-Week Basis</span>
+    </div>
+
+    <div class="row-block">
+      <div class="row-title">
+        <span>Midweek Meeting</span>
+        <input type="text" id="midDay" value="Tue 7:00" style="width:110px; padding:4px 8px; font-size:0.8rem;" />
+      </div>
+      <div class="grid-2">
+        <div><label>Previous Month Total</label><input type="number" inputmode="decimal" id="midPrev" oninput="calc()" /></div>
+        <div><label>Current Month Total</label><input type="number" inputmode="decimal" id="midCurr" oninput="calc()" /></div>
+      </div>
+      <div class="stats-strip" id="midStats"></div>
+    </div>
+
+    <div class="row-block">
+      <div class="row-title">
+        <span>Weekend Meeting</span>
+        <input type="text" id="wkdDay" value="Sat 6:30" style="width:110px; padding:4px 8px; font-size:0.8rem;" />
+      </div>
+      <div class="grid-2">
+        <div><label>Previous Month Total</label><input type="number" inputmode="decimal" id="wkdPrev" oninput="calc()" /></div>
+        <div><label>Current Month Total</label><input type="number" inputmode="decimal" id="wkdCurr" oninput="calc()" /></div>
+      </div>
+      <div class="stats-strip" id="wkdStats"></div>
+    </div>
+
+    <div class="row-block" style="background:var(--primary-light); padding:10px; border-radius:8px; margin-top:8px;">
+      <div class="row-title" style="margin-bottom:4px;"><span>Combined Average Attendance</span></div>
+      <div class="stats-strip" id="avgStats"></div>
+    </div>
+  </div>
+
+  <!-- 2. PUBLISHERS AND APPOINTMENTS -->
+  <div class="card">
+    <div class="card-header"><h2>2. Publishers & Appointments</h2></div>
+
+    <div class="row-block">
+      <div class="row-title"><span>Total Active Publishers</span></div>
+      <div class="grid-2">
+        <div><label>Previous Month</label><input type="number" inputmode="numeric" id="pubPrev" oninput="calc()" /></div>
+        <div><label>Current Month</label><input type="number" inputmode="numeric" id="pubCurr" oninput="calc()" /></div>
+      </div>
+      <div class="stats-strip" id="pubStats"></div>
+    </div>
+
+    <div class="row-block">
+      <div class="row-title"><span>Regular Pioneers</span></div>
+      <div class="grid-2">
+        <div><label>Previous Month</label><input type="number" inputmode="numeric" id="rpPrev" oninput="calc()" /></div>
+        <div><label>Current Month</label><input type="number" inputmode="numeric" id="rpCurr" oninput="calc()" /></div>
+      </div>
+      <div class="stats-strip" id="rpPubStats"></div>
+    </div>
+
+    <div class="row-block">
+      <div class="row-title"><span>Elders</span></div>
+      <div class="grid-2">
+        <div><label>Previous Month</label><input type="number" inputmode="numeric" id="eldPrev" oninput="calc()" /></div>
+        <div><label>Current Month</label><input type="number" inputmode="numeric" id="eldCurr" oninput="calc()" /></div>
+      </div>
+      <div class="stats-strip" id="eldStats"></div>
+    </div>
+
+    <div class="row-block">
+      <div class="row-title"><span>Ministerial Servants</span></div>
+      <div class="grid-2">
+        <div><label>Previous Month</label><input type="number" inputmode="numeric" id="msPrev" oninput="calc()" /></div>
+        <div><label>Current Month</label><input type="number" inputmode="numeric" id="msCurr" oninput="calc()" /></div>
+      </div>
+      <div class="stats-strip" id="msStats"></div>
+    </div>
+
+    <div class="row-block" style="background:var(--primary-light); padding:10px; border-radius:8px; margin-top:8px;">
+      <div class="row-title" style="margin-bottom:4px;"><span>Total Appointed (Elders + MS)</span></div>
+      <div class="stats-strip" id="appStats"></div>
+    </div>
+  </div>
+
+  <!-- 3. REGULAR PIONEER SERVICE -->
+  <div class="card">
+    <div class="card-header">
+      <h2>3. Regular Pioneer Service</h2>
+      <span class="row-sub">Uses Current RPs</span>
+    </div>
+
+    <div class="row-block">
+      <div class="row-title"><span>Total Hours</span></div>
+      <div class="grid-3">
+        <div><label>Previous</label><input type="number" inputmode="decimal" id="rpHrsPrev" oninput="calc()" /></div>
+        <div><label>Current</label><input type="number" inputmode="decimal" id="rpHrsCurr" oninput="calc()" /></div>
+        <div><label>Target / RP</label><input type="number" inputmode="decimal" id="rpHrsTarget" value="50" oninput="calc()" /></div>
+      </div>
+      <div class="stats-strip" id="rpHrsStats"></div>
+    </div>
+
+    <div class="row-block">
+      <div class="row-title"><span>Total Bible Studies</span></div>
+      <div class="grid-3">
+        <div><label>Previous</label><input type="number" inputmode="decimal" id="rpBsPrev" oninput="calc()" /></div>
+        <div><label>Current</label><input type="number" inputmode="decimal" id="rpBsCurr" oninput="calc()" /></div>
+        <div><label>Target / RP</label><input type="number" inputmode="decimal" id="rpBsTarget" value="4" oninput="calc()" /></div>
+      </div>
+      <div class="stats-strip" id="rpBsStats"></div>
+    </div>
+  </div>
+
+  <!-- 4. GENERAL PUBLISHER ACTIVITY -->
+  <div class="card">
+    <div class="card-header"><h2>4. General Publisher Activity</h2></div>
+
+    <div class="grid-3">
+      <div><label>Reporting</label><input type="number" inputmode="numeric" id="actRep" oninput="calc()" /></div>
+      <div><label>Irregular (1–5m)</label><input type="number" inputmode="numeric" id="actIrr" oninput="calc()" /></div>
+      <div><label>Inactive (6m+)</label><input type="number" inputmode="numeric" id="actIna" oninput="calc()" /></div>
+    </div>
+    <div class="stats-strip" id="actStats" style="margin-bottom:12px;"></div>
+
+    <div class="grid-3">
+      <div><label>Aux. Pioneers</label><input type="number" inputmode="numeric" id="actAux" oninput="calc()" /></div>
+      <div><label>New Publishers</label><input type="number" inputmode="numeric" id="actNew" oninput="calc()" /></div>
+      <div><label>Newly Baptized</label><input type="number" inputmode="numeric" id="actBap" oninput="calc()" /></div>
+    </div>
+    <div class="stats-strip" id="actExtraStats"></div>
+  </div>
+
+  <!-- 5. BIBLE STUDY ANALYSIS -->
+  <div class="card">
+    <div class="card-header"><h2>5. Bible Study Analysis</h2></div>
+    <div class="grid-2">
+      <div><label>Publishers Conducting Studies</label><input type="number" inputmode="numeric" id="bsCond" oninput="calc()" /></div>
+      <div><label>Total Publisher Bible Studies</label><input type="number" inputmode="numeric" id="bsTotal" oninput="calc()" /></div>
+    </div>
+    <div class="stats-strip" id="bsStats"></div>
+  </div>
+
+  <!-- 6. OTHER RECORDS & FOLLOW-UP -->
+  <div class="card">
+    <div class="card-header"><h2>6. Other Records & Follow-Up</h2></div>
+
+    <div class="row-block">
+      <div class="row-title"><span>Reproved / Removed</span></div>
+      <div class="grid-2">
+        <div><label>Count</label><input type="number" inputmode="numeric" id="recRepCount" value="0" /></div>
+        <div><label>Status / Notes</label><input type="text" id="recRepNote" placeholder="Notes..." /></div>
+      </div>
+    </div>
+
+    <div class="row-block">
+      <div class="row-title"><span>Appointed & Has Family Serving</span></div>
+      <div class="grid-2">
+        <div><label>Count</label><input type="number" inputmode="numeric" id="recFamCount" value="0" /></div>
+        <div><label>Status / Notes</label><input type="text" id="recFamNote" placeholder="Notes..." /></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- BOTTOM ACTION BAR -->
+<div class="bottom-bar no-print">
+  <button class="btn btn-primary" onclick="saveSnapshot()">Save Page</button>
+  <button class="btn btn-secondary" onclick="exportCSV()">CSV</button>
+  <button class="btn btn-secondary" onclick="window.print()">PDF</button>
+  <button class="btn btn-danger" onclick="promptReset()">Reset</button>
+</div>
+
+<!-- HISTORY & RESET MODAL -->
+<div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this) closeModal()">
+  <div class="modal" id="modalBody"></div>
+</div>
+
+<script>
+  const INPUT_IDS = [
+    'reportLabel','lastUpdated','midDay','midPrev','midCurr','wkdDay','wkdPrev','wkdCurr',
+    'pubPrev','pubCurr','rpPrev','rpCurr','eldPrev','eldCurr','msPrev','msCurr',
+    'rpHrsPrev','rpHrsCurr','rpHrsTarget','rpBsPrev','rpBsCurr','rpBsTarget',
+    'actRep','actIrr','actIna','actAux','actNew','actBap',
+    'bsCond','bsTotal','recRepCount','recRepNote','recFamCount','recFamNote'
+  ];
+
+  const STORAGE_DRAFT = 'cong_stats_draft_v1';
+  const STORAGE_HISTORY = 'cong_stats_history_v1';
+
+  const num = id => parseFloat(document.getElementById(id).value) || 0;
+  const pct = (part, whole) => whole > 0 ? ((part / whole) * 100).toFixed(2) + '%' : '0.00%';
+  const diffPct = (prev, curr) => {
+    if (!prev) return { text: 'N/A', cls: '' };
+    const d = ((curr - prev) / prev) * 100;
+    return { text: (d >= 0 ? '+' : '') + d.toFixed(2) + '%', cls: d >= 0 ? 'pos' : 'neg' };
+  };
+
+  function calc() {
+    const pubPrev = num('pubPrev'), pubCurr = num('pubCurr');
+
+    // 1. Attendance
+    const midPrev = num('midPrev'), midCurr = num('midCurr');
+    const midWk = midCurr / 4;
+    const midDiff = diffPct(midPrev, midCurr);
+    document.getElementById('midStats').innerHTML = `
+      <span class="pill">Weekly: ${midWk.toFixed(2)}</span>
+      <span class="pill">% of Pubs: ${pubCurr ? Math.round((midWk/pubCurr)*100)+'%' : '0%'}</span>
+      <span class="pill ${midDiff.cls}">Diff: ${midDiff.text}</span>
+    `;
+
+    const wkdPrev = num('wkdPrev'), wkdCurr = num('wkdCurr');
+    const wkdWk = wkdCurr / 4;
+    const wkdDiff = diffPct(wkdPrev, wkdCurr);
+    document.getElementById('wkdStats').innerHTML = `
+      <span class="pill">Weekly: ${wkdWk.toFixed(2)}</span>
+      <span class="pill">% of Pubs: ${pubCurr ? Math.round((wkdWk/pubCurr)*100)+'%' : '0%'}</span>
+      <span class="pill ${wkdDiff.cls}">Diff: ${wkdDiff.text}</span>
+    `;
+
+    const avgPrev = (midPrev + wkdPrev) / 2;
+    const avgCurr = (midCurr + wkdCurr) / 2;
+    const avgWk = avgCurr / 4;
+    const avgDiff = diffPct(avgPrev, avgCurr);
+    document.getElementById('avgStats').innerHTML = `
+      <span class="pill">Prev Avg: ${avgPrev.toFixed(1)}</span>
+      <span class="pill">Curr Avg: ${avgCurr.toFixed(1)}</span>
+      <span class="pill">Weekly: ${avgWk.toFixed(2)}</span>
+      <span class="pill ${avgDiff.cls}">Diff: ${avgDiff.text}</span>
+    `;
+
+    // 2. Publishers & Appointments
+    const pubDiff = diffPct(pubPrev, pubCurr);
+    document.getElementById('pubStats').innerHTML = `<span class="pill ${pubDiff.cls}">Growth: ${pubDiff.text} (${pubCurr - pubPrev >= 0 ? '+' : ''}${pubCurr - pubPrev})</span>`;
+
+    const rpCurr = num('rpCurr');
+    document.getElementById('rpPubStats').innerHTML = `<span class="pill">${pct(rpCurr, pubCurr)} of Publishers</span>`;
+
+    const eldPrev = num('eldPrev'), eldCurr = num('eldCurr');
+    document.getElementById('eldStats').innerHTML = `<span class="pill">${pct(eldCurr, pubCurr)} of Publishers</span>`;
+
+    const msPrev = num('msPrev'), msCurr = num('msCurr');
+    document.getElementById('msStats').innerHTML = `<span class="pill">${pct(msCurr, pubCurr)} of Publishers</span>`;
+
+    const appPrev = eldPrev + msPrev, appCurr = eldCurr + msCurr;
+    document.getElementById('appStats').innerHTML = `
+      <span class="pill">Prev: ${appPrev}</span>
+      <span class="pill">Curr: ${appCurr}</span>
+      <span class="pill">${pct(appCurr, pubCurr)} of Publishers</span>
+    `;
+
+    // 3. Regular Pioneer Service
+    const rpHrsCurr = num('rpHrsCurr'), rpHrsTarget = num('rpHrsTarget');
+    const avgHrs = rpCurr > 0 ? rpHrsCurr / rpCurr : 0;
+    const hrsDiff = avgHrs - rpHrsTarget;
+    document.getElementById('rpHrsStats').innerHTML = `
+      <span class="pill">Avg / RP: ${avgHrs.toFixed(1)} hrs</span>
+      <span class="pill ${hrsDiff >= 0 ? 'pos' : 'neg'}">vs Target: ${hrsDiff >= 0 ? '+' : ''}${hrsDiff.toFixed(1)}</span>
+    `;
+
+    const rpBsCurr = num('rpBsCurr'), rpBsTarget = num('rpBsTarget');
+    const avgBs = rpCurr > 0 ? rpBsCurr / rpCurr : 0;
+    const bsDiff = avgBs - rpBsTarget;
+    document.getElementById('rpBsStats').innerHTML = `
+      <span class="pill">Avg / RP: ${avgBs.toFixed(2)}</span>
+      <span class="pill ${bsDiff >= 0 ? 'pos' : 'neg'}">vs Target: ${bsDiff >= 0 ? '+' : ''}${bsDiff.toFixed(2)}</span>
+    `;
+
+    // 4. Activity
+    const actRep = num('actRep'), actIrr = num('actIrr'), actIna = num('actIna');
+    const actSum = actRep + actIrr + actIna;
+    const repPctVal = pubCurr > 0 ? (actRep / pubCurr) * 100 : 0;
+    const repStatus = repPctVal >= 90 ? { t: 'Good', c: 'pos' } : { t: 'Needs Improvement', c: 'warn' };
+    document.getElementById('actStats').innerHTML = `
+      <span class="pill ${repStatus.c}">Reporting: ${pct(actRep, pubCurr)} (${repStatus.t})</span>
+      <span class="pill ${actIrr > 0 ? 'warn' : ''}">Irregular: ${pct(actIrr, pubCurr)}</span>
+      <span class="pill ${actIna > 0 ? 'neg' : ''}">Inactive: ${pct(actIna, pubCurr)}</span>
+      <span class="pill ${actSum !== pubCurr ? 'neg' : 'pos'}">Accounted: ${actSum} / ${pubCurr}</span>
+    `;
+
+    document.getElementById('actExtraStats').innerHTML = `
+      <span class="pill">Aux: ${pct(num('actAux'), pubCurr)}</span>
+      <span class="pill">New: ${pct(num('actNew'), pubCurr)}</span>
+      <span class="pill">Baptized: ${pct(num('actBap'), pubCurr)}</span>
+    `;
+
+    // 5. Bible Studies
+    const bsCond = num('bsCond'), bsTotal = num('bsTotal');
+    const withoutBs = Math.max(0, pubCurr - bsCond);
+    const avgPerCond = bsCond > 0 ? (bsTotal / bsCond).toFixed(2) : '0.00';
+    const avgPerPub = pubCurr > 0 ? (bsTotal / pubCurr).toFixed(2) : '0.00';
+    document.getElementById('bsStats').innerHTML = `
+      <span class="pill">Conducting: ${pct(bsCond, pubCurr)}</span>
+      <span class="pill">Without Studies: ${withoutBs} (${pct(withoutBs, pubCurr)})</span>
+      <span class="pill">Avg / Conducting: ${avgPerCond}</span>
+      <span class="pill">Avg / Total Pub: ${avgPerPub}</span>
+    `;
+
+    saveDraft();
+  }
+
+  function getFormData() {
+    const data = {};
+    INPUT_IDS.forEach(id => data[id] = document.getElementById(id).value);
+    return data;
+  }
+
+  function setFormData(data) {
+    INPUT_IDS.forEach(id => {
+      if (data[id] !== undefined) document.getElementById(id).value = data[id];
+    });
+    calc();
+  }
+
+  function saveDraft() {
+    localStorage.setItem(STORAGE_DRAFT, JSON.stringify(getFormData()));
+  }
+
+  function getHistory() {
+    return JSON.parse(localStorage.getItem(STORAGE_HISTORY) || '[]');
+  }
+
+  function updateSavedCount() {
+    document.getElementById('savedCount').textContent = getHistory().length;
+  }
+
+  function saveSnapshot() {
+    const data = getFormData();
+    const label = data.reportLabel.trim() || `Report ${new Date().toLocaleDateString()}`;
+    data.reportLabel = label;
+    document.getElementById('reportLabel').value = label;
+
+    const history = getHistory();
+    history.unshift({
+      id: Date.now(),
+      label,
+      savedAt: new Date().toLocaleString(),
+      data
+    });
+    localStorage.setItem(STORAGE_HISTORY, JSON.stringify(history));
+    updateSavedCount();
+    alert(`Saved "${label}" to your device history!`);
+  }
+
+  function promptReset() {
+    document.getElementById('modalBody').innerHTML = `
+      <h3 style="margin-bottom:8px; color:var(--primary);">Start a Fresh Page</h3>
+      <p style="font-size:0.88rem; color:var(--muted); margin-bottom:14px;">
+        Make sure you clicked <strong>Save Page</strong> first if you want to keep the current numbers. How would you like to reset?
+      </p>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <button class="btn btn-primary" style="max-width:100%;" onclick="resetForm(true)">
+          Roll Over Current → Previous Month & Clear New
+        </button>
+        <button class="btn btn-secondary" onclick="resetForm(false)">
+          Clear Everything to Blank
+        </button>
+        <button class="btn" style="background:#f1f5f9;" onclick="closeModal()">Cancel</button>
+      </div>
+    `;
+    document.getElementById('modalBackdrop').classList.add('open');
+  }
+
+  function resetForm(rollOver) {
+    const old = getFormData();
+    INPUT_IDS.forEach(id => {
+      if (!['midDay','wkdDay','rpHrsTarget','rpBsTarget'].includes(id)) {
+        document.getElementById(id).value = '';
+      }
+    });
+    document.getElementById('lastUpdated').valueAsDate = new Date();
+    document.getElementById('recRepCount').value = '0';
+    document.getElementById('recFamCount').value = '0';
+
+    if (rollOver) {
+      document.getElementById('midPrev').value = old.midCurr || '';
+      document.getElementById('wkdPrev').value = old.wkdCurr || '';
+      document.getElementById('pubPrev').value = old.pubCurr || '';
+      document.getElementById('rpPrev').value = old.rpCurr || '';
+      document.getElementById('eldPrev').value = old.eldCurr || '';
+      document.getElementById('msPrev').value = old.msCurr || '';
+      document.getElementById('rpHrsPrev').value = old.rpHrsCurr || '';
+      document.getElementById('rpBsPrev').value = old.rpBsCurr || '';
+    }
+    closeModal();
+    calc();
+  }
+
+  function openHistory() {
+    const history = getHistory();
+    let html = `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h3 style="color:var(--primary);">Saved Reports (${history.length})</h3>
+      <button class="btn btn-sm" onclick="closeModal()">Close</button>
+    </div>`;
+
+    if (!history.length) {
+      html += `<p style="color:var(--muted); font-size:0.9rem;">No saved pages yet. Fill out a report and tap <strong>Save Page</strong>.</p>`;
+    } else {
+      history.forEach((item, idx) => {
+        html += `
+          <div class="saved-item">
+            <div>
+              <div style="font-weight:700; font-size:0.95rem;">${item.label}</div>
+              <div style="font-size:0.75rem; color:var(--muted);">Saved: ${item.savedAt} • Pubs: ${item.data.pubCurr || 0}</div>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-secondary btn-sm" onclick="loadSnapshot(${idx})">Load</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteSnapshot(${idx})">✕</button>
+            </div>
+          </div>
+        `;
+      });
+    }
+    document.getElementById('modalBody').innerHTML = html;
+    document.getElementById('modalBackdrop').classList.add('open');
+  }
+
+  function loadSnapshot(idx) {
+    const history = getHistory();
+    if (history[idx]) {
+      setFormData(history[idx].data);
+      closeModal();
+    }
+  }
+
+  function deleteSnapshot(idx) {
+    if (!confirm('Delete this saved report?')) return;
+    const history = getHistory();
+    history.splice(idx, 1);
+    localStorage.setItem(STORAGE_HISTORY, JSON.stringify(history));
+    updateSavedCount();
+    openHistory();
+  }
+
+  function closeModal() {
+    document.getElementById('modalBackdrop').classList.remove('open');
+  }
+
+  function exportCSV() {
+    const d = getFormData();
+    const pubCurr = num('pubCurr');
+    const midWk = num('midCurr') / 4, wkdWk = num('wkdCurr') / 4;
+    const rows = [
+      ['CONGREGATION AND FIELD SERVICE STATISTICS', d.reportLabel],
+      ['Date Last Updated:', d.lastUpdated],
+      [],
+      ['1. MEETING ATTENDANCE'],
+      ['Meeting','Days and time','Previous Month','Current Month','Weekly Attendance','% Attendance (vs. Pubs)'],
+      ['Midweek Meeting', d.midDay, d.midPrev, d.midCurr, midWk.toFixed(2), pubCurr ? Math.round((midWk/pubCurr)*100)+'%' : '0%'],
+      ['Weekend Meeting', d.wkdDay, d.wkdPrev, d.wkdCurr, wkdWk.toFixed(2), pubCurr ? Math.round((wkdWk/pubCurr)*100)+'%' : '0%'],
+      [],
+      ['2. PUBLISHERS AND APPOINTMENTS SUMMARY'],
+      ['Category','Previous Month','Current Month','% of Total Publishers'],
+      ['Total Publishers', d.pubPrev, d.pubCurr, '100%'],
+      ['Regular Pioneers', d.rpPrev, d.rpCurr, pct(num('rpCurr'), pubCurr)],
+      ['Elders', d.eldPrev, d.eldCurr, pct(num('eldCurr'), pubCurr)],
+      ['Ministerial Servants', d.msPrev, d.msCurr, pct(num('msCurr'), pubCurr)],
+      [],
+      ['3. REGULAR PIONEER SERVICE'],
+      ['Metric','Previous Month','Current Month','Average per Pioneer','Target'],
+      ['Total Hours', d.rpHrsPrev, d.rpHrsCurr, num('rpCurr') ? (num('rpHrsCurr')/num('rpCurr')).toFixed(1) : '0', d.rpHrsTarget],
+      ['Total Bible Studies', d.rpBsPrev, d.rpBsCurr, num('rpCurr') ? (num('rpBsCurr')/num('rpCurr')).toFixed(2) : '0', d.rpBsTarget],
+      [],
+      ['4. GENERAL PUBLISHER ACTIVITY'],
+      ['Indicator','Count','% of Total Publishers'],
+      ['Publishers Reporting', d.actRep, pct(num('actRep'), pubCurr)],
+      ['Irregular Publishers', d.actIrr, pct(num('actIrr'), pubCurr)],
+      ['Inactive Publishers', d.actIna, pct(num('actIna'), pubCurr)],
+      ['Auxiliary Pioneers', d.actAux, pct(num('actAux'), pubCurr)],
+      ['New Publishers', d.actNew, pct(num('actNew'), pubCurr)],
+      ['Newly Baptized', d.actBap, pct(num('actBap'), pubCurr)],
+      [],
+      ['5. BIBLE STUDY ANALYSIS'],
+      ['Publishers Conducting Studies', d.bsCond, pct(num('bsCond'), pubCurr)],
+      ['Total Publisher Bible Studies', d.bsTotal, num('bsCond') ? (num('bsTotal')/num('bsCond')).toFixed(2) + ' avg/cond' : '0'],
+      [],
+      ['6. OTHER RECORDS AND FOLLOW-UP'],
+      ['Reproved/ Removed', d.recRepCount, d.recRepNote],
+      ['Appointed & has family Serving', d.recFamCount, d.recFamNote]
+    ];
+
+    const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${(d.reportLabel || 'Statistics').replace(/\s+/g, '_')}.csv`;
+    a.click();
+  }
+
+  // Initialize
+  window.addEventListener('DOMContentLoaded', () => {
+    const savedDraft = localStorage.getItem(STORAGE_DRAFT);
+    if (savedDraft) {
+      setFormData(JSON.parse(savedDraft));
+    } else {
+      document.getElementById('lastUpdated').valueAsDate = new Date();
+      calc();
+    }
+    updateSavedCount();
+  });
+</script>
+</body>
+</html>
